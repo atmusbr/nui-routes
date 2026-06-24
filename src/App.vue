@@ -45,7 +45,10 @@ onMounted(() => {
   <Transition name="fade">
     <div
       v-if="settings.display"
-      :class="['flex items-center h-full p-16', { 'bg-default': settings.shadow }]"
+      :class="[
+        'flex items-center h-full p-16',
+        { 'bg-default': settings.shadow },
+      ]"
       :style="settings.styles"
     >
       <div
@@ -61,7 +64,9 @@ onMounted(() => {
         <div
           :class="[
             'absolute -top-[34.5rem] -left-[30rem] w-[60rem] h-[60rem] opacity-40',
-            settings.grayscale ? 'bg-shadow-circle-grayscale' : 'bg-shadow-circle',
+            settings.grayscale
+              ? 'bg-shadow-circle-grayscale'
+              : 'bg-shadow-circle',
           ]"
         ></div>
         <Logo
@@ -73,7 +78,9 @@ onMounted(() => {
         <div
           :class="[
             'absolute -top-[17.5rem] -left-[15.5rem] w-[60rem] h-[60rem] opacity-20',
-            settings.grayscale ? 'bg-shadow-circle-grayscale' : 'bg-shadow-circle',
+            settings.grayscale
+              ? 'bg-shadow-circle-grayscale'
+              : 'bg-shadow-circle',
           ]"
         ></div>
       </div>
