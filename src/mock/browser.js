@@ -17,14 +17,13 @@ import axios from "axios";
 import isBrowser from "@utils/isBrowser";
 
 if (import.meta.env.DEV && isBrowser()) {
-  const RESOURCE = "routes";
   const THEME_URL = "https://atmusbr.github.io/theme.json";
   const BACKGROUND_URL = "https://atmusbr.github.io/background-blur.jpg";
   const FAVICON_URL = "https://atmusbr.github.io/favicon.png";
 
   // 1) Stub do resource name (usado por fetchNui/registerTheme).
   if (typeof window.GetParentResourceName !== "function") {
-    window.GetParentResourceName = () => RESOURCE;
+    window.GetParentResourceName = () => "routes";
   }
 
   // 2) Intercepta as chamadas NUI no nível do axios.
@@ -59,31 +58,24 @@ if (import.meta.env.DEV && isBrowser()) {
     },
   };
 
-  const NUI_URL = /^https?:\/\/(?:routes|vrp|nui-fallback)\/(.+)$/;
-  const realAdapter = axios.defaults.adapter;
-
-  axios.defaults.adapter = async (config) => {
-    const url = config.url ?? "";
-    const match = NUI_URL.exec(url);
-    if (!match) return realAdapter(config); // qualquer outra request → axios real
+  window.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : (input?.url ?? "");
+    const match = /^https?:\/\/(?:routes|vrp|nui-fallback)\/(.+)$/.exec(url);
+    if (!match) return realFetch(input, init);
 
     const method = match[1];
     let body = {};
     try {
-      if (config.data) body = JSON.parse(config.data);
+      if (init?.body) body = JSON.parse(init.body);
     } catch {
       /* corpo não-JSON, ignora */
     }
     const handler = callbacks[method];
     const data = handler ? await handler(body) : {};
-    return {
-      data: data ?? {},
+    return new Response(JSON.stringify(data ?? {}), {
       status: 200,
-      statusText: "OK",
-      headers: {},
-      config,
-      request: {},
-    };
+      headers: { "Content-Type": "application/json" },
+    });
   };
 
   // 3) Favicon + fundo (simula a cena do jogo atrás da NUI transparente).
@@ -106,7 +98,7 @@ if (import.meta.env.DEV && isBrowser()) {
   else document.addEventListener("DOMContentLoaded", applyAssets);
 
   // 4) Itens de exemplo (shape { Index, Active, Name, Price }). O `Index` é o
-  // spawn-name do item: vira a imagem `inventory/<Index>.png`. Nomes abaixo
+  // spawn-name do item: vira a imagem `inventory/<Index>.webp`. Nomes abaixo
   // existem no CDN (atmusbr.github.io/inventory) pra render no browser.
   const ITEMS = [
     { Index: "water", Active: false, Name: "Água", Price: 120 },

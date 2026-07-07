@@ -1,75 +1,99 @@
 import fetchNui from "./fetchNui";
-import colors from "./colors";
-import { useSettingsStore } from "@stores/settings";
+import useColors from "./useColors";
+import { theme } from "@stores/theme";
 
 /**
- * Busca o tema ("Theme" no vrp) e preenche o estado reativo `theme` do store.
- * Deriva os tons --from/--to a partir do matiz da cor principal e os hovers
- * (escurecidos 20%) das cores de aceite/recusa. As variáveis são aplicadas
- * direto no elemento raiz via getter `styles`, não no :root.
+ * Busca o tema (cores) no server e aplica as variáveis CSS, derivando tons de
+ * hover, detectando escala de cinza e preenchendo o estado reativo `theme`.
+ *
+ * @param {Record<string, { rgb?: boolean, fromTo?: boolean, hover?: boolean, grayscaleCheck?: boolean, variable?: string, default?: any }>} config
  */
-export default async function registerTheme() {
-  const theme = await fetchNui("Theme");
-  if (!theme) return;
+export default async function registerTheme(config) {
+  const { hexToRgb, rgbToHsl, hslToRgb, darkenColor } = useColors;
 
-  const settings = useSettingsStore();
-  settings.shadow = theme.shadow;
-  settings.currency = theme.currency;
+  // Falha no callback "Theme" (ausente/erro) não pode quebrar o tema: cai no
+  // fallback de defaults abaixo.
+  let response;
+  try {
+    response = await fetchNui("Theme", {}, "vrp");
+  } catch {
+    response = null;
+  }
 
-  const baseFrom = colors.rgbToHsl(18, 4, 2);
-  const baseTo = colors.rgbToHsl(31, 6, 3);
+  if (!response) {
+    response = {
+      main: "#5865f2",
+      mainText: "#ffffff",
+      ...Object.fromEntries(
+        Object.entries(config).map(([key, conf]) => [key, conf.default]),
+      ),
+    };
+  }
 
-  let main = colors.hexToRgb(theme.main);
-  const resource =
+  const baseTo = rgbToHsl(31, 6, 3);
+  const baseFrom = rgbToHsl(18, 4, 2);
+  const resourceName =
     typeof GetParentResourceName === "function"
       ? GetParentResourceName()
       : "nui-fallback";
-  if (theme.scripts?.[resource]?.main) {
-    const scripted = colors.hexToRgb(theme.scripts[resource].main);
-    if (scripted) main = scripted;
-  }
 
-  if (main) {
-    const hsl = colors.rgbToHsl(main.r, main.g, main.b);
-    const from = colors.hslToRgb(
-      hsl.h,
-      0 == hsl.s ? hsl.s : baseFrom.s,
-      baseFrom.l,
+  const getDeep = (obj, path) =>
+    path.reduce(
+      (acc, key) => (acc && acc[key] !== undefined ? acc[key] : undefined),
+      obj,
     );
-    const to = colors.hslToRgb(hsl.h, 0 == hsl.s ? hsl.s : baseTo.s, baseTo.l);
-    if (0 == hsl.s) settings.grayscale = true;
-    settings.theme.main = `${main.r} ${main.g} ${main.b}`;
-    settings.theme.from = `${from.r} ${from.g} ${from.b}`;
-    settings.theme.to = `${to.r} ${to.g} ${to.b}`;
-  }
 
-  const acceptLetter = colors.hexToRgb(theme.accept?.letter);
-  const acceptBackground = colors.hexToRgb(theme.accept?.background);
-  const rejectLetter = colors.hexToRgb(theme.reject?.letter);
-  const rejectBackground = colors.hexToRgb(theme.reject?.background);
+  for (const key in config) {
+    const conf = config[key];
+    if (!conf) continue;
 
-  if (acceptLetter)
-    settings.theme.accept.letter = `${acceptLetter.r} ${acceptLetter.g} ${acceptLetter.b}`;
-  if (acceptBackground) {
-    settings.theme.accept.background = `${acceptBackground.r} ${acceptBackground.g} ${acceptBackground.b}`;
-    const d = colors.darken(
-      acceptBackground.r,
-      acceptBackground.g,
-      acceptBackground.b,
-      20,
-    );
-    settings.theme.accept["background-hover"] = `${d.r} ${d.g} ${d.b}`;
-  }
-  if (rejectLetter)
-    settings.theme.reject.letter = `${rejectLetter.r} ${rejectLetter.g} ${rejectLetter.b}`;
-  if (rejectBackground) {
-    settings.theme.reject.background = `${rejectBackground.r} ${rejectBackground.g} ${rejectBackground.b}`;
-    const d = colors.darken(
-      rejectBackground.r,
-      rejectBackground.g,
-      rejectBackground.b,
-      20,
-    );
-    settings.theme.reject["background-hover"] = `${d.r} ${d.g} ${d.b}`;
+    const parts = key.split("-");
+    let value = getDeep(response, parts);
+
+    if (conf.rgb && parts[0] && response.scripts?.[resourceName]?.[parts[0]]) {
+      const scriptValue = getDeep(response.scripts[resourceName], parts);
+      if (typeof scriptValue === "string") value = scriptValue;
+    }
+
+    if (value == null || value === "") value = conf.default;
+    if (conf.variable) theme.value[conf.variable] = value;
+    if (typeof value !== "string") continue;
+
+    const rgb = hexToRgb(value);
+    if (!rgb) continue;
+    const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+
+    if (conf.rgb) {
+      document.documentElement.style.setProperty(
+        `--${key}`,
+        `${rgb.r} ${rgb.g} ${rgb.b}`,
+      );
+    }
+    if (conf.fromTo) {
+      const from = hslToRgb(
+        hsl.h,
+        hsl.s === 0 ? hsl.s : baseFrom.s,
+        baseFrom.l,
+      );
+      const to = hslToRgb(hsl.h, hsl.s === 0 ? hsl.s : baseTo.s, baseTo.l);
+      document.documentElement.style.setProperty(
+        "--from",
+        `${from.r} ${from.g} ${from.b}`,
+      );
+      document.documentElement.style.setProperty(
+        "--to",
+        `${to.r} ${to.g} ${to.b}`,
+      );
+    }
+    if (conf.grayscaleCheck && hsl.s === 0) theme.value.grayscale = true;
+    if (conf.hover) {
+      const darkened = darkenColor(rgb.r, rgb.g, rgb.b, 20);
+      if (darkened) {
+        document.documentElement.style.setProperty(
+          `--${key}Hover`,
+          `${darkened.r} ${darkened.g} ${darkened.b}`,
+        );
+      }
+    }
   }
 }

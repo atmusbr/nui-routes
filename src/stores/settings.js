@@ -7,42 +7,9 @@ export const useSettingsStore = defineStore("settings", {
     display: false,
     active: false,
     name: "",
-    items: [],
-    grayscale: false,
-    currency: "$",
-    shadow: true,
-    theme: {
-      main: "88 101 242",
-      from: "2 3 18",
-      to: "3 5 31",
-      accept: {
-        letter: "255 255 255",
-        background: "63 164 102",
-        "background-hover": "50 131 81",
-      },
-      reject: {
-        letter: "255 255 255",
-        background: "173 68 67",
-        "background-hover": "138 54 53",
-      },
-    },
+    items: []
   }),
   getters: {
-    /** Achata `theme` em variáveis CSS (`--main`, `--accept-background-hover`…). */
-    styles() {
-      const flatten = (obj, prefix = "") => {
-        const out = {};
-        for (const key in obj) {
-          if (!obj.hasOwnProperty(key)) continue;
-          const name = prefix ? `${prefix}-${key}` : `--${key}`;
-          if ("object" === typeof obj[key])
-            Object.assign(out, flatten(obj[key], name));
-          else out[name] = obj[key];
-        }
-        return out;
-      };
-      return flatten(this.theme);
-    },
     /** Índices (1-based) dos itens marcados como ativos. */
     activeItems() {
       return this.items
