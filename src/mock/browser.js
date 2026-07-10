@@ -17,9 +17,9 @@ import axios from "axios";
 import isBrowser from "@utils/isBrowser";
 
 if (import.meta.env.DEV && isBrowser()) {
-  const THEME_URL = "https://atmusbr.github.io/theme.json";
-  const BACKGROUND_URL = "https://atmusbr.github.io/background-blur.jpg";
-  const FAVICON_URL = "https://atmusbr.github.io/favicon.png";
+  const THEME_URL = "https://cdn.atmus.dev.br/theme.json";
+  const BACKGROUND_URL = "https://cdn.atmus.dev.br/background-blur.jpg";
+  const FAVICON_URL = "https://cdn.atmus.dev.br/favicon.png";
 
   // 1) Stub do resource name (usado por fetchNui/registerTheme).
   if (typeof window.GetParentResourceName !== "function") {
@@ -99,7 +99,7 @@ if (import.meta.env.DEV && isBrowser()) {
 
   // 4) Itens de exemplo (shape { Index, Active, Name, Price }). O `Index` é o
   // spawn-name do item: vira a imagem `inventory/<Index>.webp`. Nomes abaixo
-  // existem no CDN (atmusbr.github.io/inventory) pra render no browser.
+  // existem no CDN (cdn.atmus.dev.br/inventory) pra render no browser.
   const ITEMS = [
     { Index: "water", Active: false, Name: "Água", Price: 120 },
     { Index: "copper", Active: false, Name: "Cobre", Price: 250 },
