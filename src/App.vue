@@ -2,7 +2,9 @@
 import { onMounted } from "vue";
 import { useSettingsStore } from "@stores/settings";
 import registerTheme from "@utils/registerTheme";
+import AdminPanel from "@components/AdminPanel.vue";
 import CardSlot from "@components/CardSlot.vue";
+import Toasts from "@components/Toasts.vue";
 import Scribble from "@icons/Scribble.vue";
 import { formatNumber as money } from "@utils/formatNumber";
 import itemImage from "@utils/itemImage";
@@ -49,6 +51,9 @@ onMounted(() => {
     mainText: { rgb: true, default: "#ffffff" },
     shadow: { variable: "shadow", default: true },
     currency: { variable: "currency", default: "$" },
+    // Catálogo de itens do vRP (ListItem). Sem isto o ItemSelect do painel
+    // administrativo abre vazio e não há como montar um preset de insumos.
+    items: { variable: "items", default: {} },
     "accept-letter": { rgb: true, default: "#dcffe9" },
     "accept-background": { rgb: true, hover: true, default: "#3fa466" },
     "reject-letter": { rgb: true, default: "#ffe8e8" },
@@ -184,5 +189,11 @@ onMounted(() => {
         </div>
       </div>
     </Transition>
+
+    <!-- Painel administrativo como irmão da tela do jogador, não dentro dela: são dois modos
+         independentes, abertos por caminhos diferentes (target x comando), e o admin precisa poder
+         abrir o painel sem que o estado da tela de insumos interfira. -->
+    <AdminPanel />
+    <Toasts />
   </div>
 </template>

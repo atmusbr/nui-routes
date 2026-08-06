@@ -131,7 +131,61 @@ body {
   opacity: 0;
 }
 
-/* Zoom (reservado) */
+/* Troca de aba do painel administrativo — 0.15s porque o `fade` de 0.5s aplicado
+   a uma tabela inteira lê como travamento, não como transição. */
+.fade-fast-enter-active,
+.fade-fast-leave-active {
+  transition-property: opacity;
+  transition-duration: 0.15s;
+  transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+.fade-fast-enter-from,
+.fade-fast-leave-to {
+  opacity: 0;
+}
+
+/* Entrada escalonada das linhas de uma lista. O atraso por posição é fixo e para
+   no 8º item: além disso o último item entraria depois de o admin já ter clicado. */
+@keyframes stagger-in {
+  0% {
+    opacity: 0;
+    transform: translateY(0.9rem);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.stagger > * {
+  opacity: 0;
+  animation: stagger-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger > :first-child {
+  animation-delay: 40ms;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 90ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 140ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 190ms;
+}
+.stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.stagger > :nth-child(6) {
+  animation-delay: 290ms;
+}
+.stagger > :nth-child(7) {
+  animation-delay: 340ms;
+}
+.stagger > :nth-child(n + 8) {
+  animation-delay: 390ms;
+}
+
+/* Zoom — usado pelo Dialog */
 .zoom-enter-active,
 .zoom-leave-active {
   transition-property: all;
