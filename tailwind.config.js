@@ -32,8 +32,16 @@ export default {
         "reject-backgroundHover": "rgb(var(--reject-backgroundHover))",
       },
       backgroundImage: {
+        // bg-default: gradiente horizontal que se dissolve em 60%. É feito para a
+        // tela do jogador, que é uma coluna ancorada à esquerda — o lado direito
+        // fica limpo de propósito, mostrando o jogo.
         default:
           "linear-gradient(to right, rgb(var(--from) / var(--tw-bg-opacity, 0.9)), rgb(var(--to) / 0) 60%)",
+        // bg-full: diagonal, cheio nas duas pontas. É o que vai atrás de conteúdo
+        // centralizado (o cartão do painel administrativo e o overlay dos dialogs),
+        // onde o corte em 60% do `default` deixaria metade da tela sem
+        // escurecimento e o jogo aparecendo por trás.
+        full: "linear-gradient(to bottom right, rgb(var(--from) / var(--tw-bg-opacity, 0.9)), rgb(var(--to) / var(--tw-bg-opacity, 0.9)))",
         "shadow-circle":
           "radial-gradient(circle, rgb(var(--main)), rgb(var(--main) / 0) 75%)",
         "shadow-circle-grayscale":

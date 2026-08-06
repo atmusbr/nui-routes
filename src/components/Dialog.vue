@@ -33,7 +33,7 @@ const close = () => {
     <Transition name="fade" appear>
       <div
         v-if="show"
-        class="fixed top-0 left-0 w-full h-full flex items-center justify-center z-[9994] bg-default bg-opacity-80"
+        class="fixed top-0 left-0 w-full h-full flex items-center justify-center z-[9994] bg-full bg-opacity-80"
       ></div>
     </Transition>
     <Transition name="zoom" appear>

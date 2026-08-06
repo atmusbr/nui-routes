@@ -71,9 +71,13 @@ useKeyboard("Escape", () => {
     ]"
   >
     <Transition name="fade">
+      <!-- bg-full, não bg-default: o `default` deste resource é o gradiente horizontal
+           da tela do jogador, que se dissolve em 60% da largura. Atrás de um cartão
+           centralizado isso deixa a metade direita sem escurecimento e o jogo aparece
+           por trás do painel. Mesma distinção que o lscustoms faz. -->
       <div
         v-if="admin.isOpen"
-        class="absolute z-0 top-0 left-0 size-full bg-default pointer-events-none"
+        class="absolute z-0 top-0 left-0 size-full bg-full pointer-events-none"
       >
         <div class="opacity-50">
           <Scribble
