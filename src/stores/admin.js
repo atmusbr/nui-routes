@@ -56,10 +56,6 @@ export const coordPresetById = computed(() =>
   Object.fromEntries(admin.coordPresets.map((preset) => [preset.Id, preset])),
 );
 
-export const activeRoutes = computed(() =>
-  admin.services.reduce((total, service) => total + (service.ActivePlayers || 0), 0),
-);
-
 /** Recarrega o payload inteiro sem fechar o painel. */
 export async function refresh() {
   const data = await fetchNui("Refresh", {});

@@ -7,7 +7,7 @@
  * Deliberadamente curto — cada campo aqui é uma decisão que sai do código e
  * passa a poder ser mudada em produção, então só entra o que tem motivo real.
  */
-import { reactive, ref, watch } from "vue";
+import { reactive, ref, watch, onUnmounted } from "vue";
 import { admin, mutate, pushDialog, popDialog } from "@stores/admin";
 import Dialog from "./Dialog.vue";
 import Input from "./Input.vue";
@@ -30,6 +30,13 @@ watch(
     }
   },
 );
+
+// Cada tela instancia o seu SettingsDialog, então trocar de aba com ele aberto
+// destruiria o componente sem o watch acima chegar a decrementar — e o contador
+// preso em 1 faria o Escape parar de fechar o painel para sempre.
+onUnmounted(() => {
+  if (props.show) popDialog();
+});
 
 async function save() {
   saving.value = true;

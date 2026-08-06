@@ -13,26 +13,30 @@ import { computed, reactive, ref, watch, onMounted } from "vue";
 import { admin, refresh, mutate, pushDialog, popDialog, asArray } from "@stores/admin";
 import { theme, itemCatalog, getItemName, getItemImage } from "@stores/theme";
 import { formatNumber } from "@utils/format";
-import Container from "./Container.vue";
+import SidebarHeader from "./SidebarHeader.vue";
+import ScreenTabs from "./ScreenTabs.vue";
 import Dialog from "./Dialog.vue";
 import Input from "./Input.vue";
 import ItemSelect from "./ItemSelect.vue";
 import SearchInput from "./SearchInput.vue";
 import Empty from "./Empty.vue";
 import ActionButton from "./ActionButton.vue";
-import Stock from "@icons/Stock.vue";
+import SettingsDialog from "./SettingsDialog.vue";
 import Plus from "@icons/Plus.vue";
 import Trash from "@icons/Trash.vue";
 import Copy from "@icons/Copy.vue";
 
 const blank = () => ({ Id: null, Name: "", Items: [] });
 
-const selected = ref(null);
+const selectedId = ref();
+const editing = ref(false);
 const form = reactive(blank());
+const formKey = ref(0);
 const search = ref("");
 const adding = ref("");
 const saving = ref(false);
-const removing = ref(false);
+const showDelete = ref(false);
+const showSettings = ref(false);
 
 const totalChance = computed(() =>
   form.Items.reduce((sum, item) => sum + (Number(item.Chance) || 0), 0),
@@ -63,26 +67,26 @@ const availableCatalog = computed(() => {
   return itemCatalog.value.filter((entry) => !used.has(entry.Item));
 });
 
-const isNew = computed(() => !form.Id);
 const usedBy = computed(
   () => admin.itemPresets.find((preset) => preset.Id === form.Id)?.UsedBy ?? 0,
 );
 
-function select(preset) {
-  selected.value = preset.Id;
+function setForm(value) {
   // asArray e não `|| []`: uma lista vazia vinda do Lua chega como `{}`, que é
   // truthy — o fallback nunca dispararia e o .map estouraria.
-  Object.assign(form, {
-    Id: preset.Id,
-    Name: preset.Name,
-    Items: asArray(preset.Items).map((item) => ({ ...item })),
+  Object.assign(form, blank(), value || {}, {
+    Items: asArray(value?.Items).map((item) => ({ ...item })),
   });
+  selectedId.value = value?.Id ?? undefined;
+  editing.value = true;
+  formKey.value++;
   search.value = "";
 }
 
-function create() {
-  selected.value = null;
+function cancel() {
   Object.assign(form, blank());
+  selectedId.value = undefined;
+  editing.value = false;
   search.value = "";
 }
 
@@ -108,7 +112,7 @@ async function save() {
   try {
     await mutate("SaveItemPreset", { ...form }, async (response) => {
       await refresh();
-      if (response.Preset) select(response.Preset);
+      if (response.Preset) setForm(response.Preset);
     });
   } finally {
     saving.value = false;
@@ -118,185 +122,247 @@ async function save() {
 async function duplicate() {
   await mutate("DuplicateItemPreset", { Id: form.Id }, async (response) => {
     await refresh();
-    if (response.Preset) select(response.Preset);
+    if (response.Preset) setForm(response.Preset);
   });
 }
 
 async function confirmRemove() {
   await mutate("DeleteItemPreset", { Id: form.Id }, async () => {
-    removing.value = false;
+    showDelete.value = false;
     await refresh();
-    create();
+    cancel();
   });
 }
 
-watch(removing, (value) => (value ? pushDialog() : popDialog()));
+watch(showDelete, (value) => (value ? pushDialog() : popDialog()));
 
 onMounted(() => {
-  if (admin.itemPresets.length > 0) select(admin.itemPresets[0]);
+  if (admin.itemPresets.length > 0) setForm(admin.itemPresets[0]);
 });
 </script>
 
 <template>
-  <div class="h-full flex gap-6">
-    <div class="w-72 shrink-0 flex flex-col gap-3">
-      <div class="flex items-center gap-2">
-        <p class="flex-1 text-xs uppercase tracking-widest font-bold text-white/40 px-1">
-          Presets
-        </p>
-        <ActionButton type="primary" :icon="Plus" tooltip="Novo preset" @click="create" />
+  <div class="size-full flex items-stretch gap-10">
+    <div class="w-80 min-w-80 flex flex-col gap-4">
+      <SidebarHeader @settings="showSettings = true" />
+
+      <div class="flex-1 overflow-hidden overflow-y-auto scrollbar-hide">
+        <Empty v-if="admin.itemPresets.length === 0" text="Nenhum preset cadastrado ainda." />
+        <div v-else class="space-y-2">
+          <button
+            v-for="preset in admin.itemPresets"
+            :key="preset.Id"
+            type="button"
+            :class="[
+              'w-full flex items-center gap-3 py-3 px-4 rounded-md text-left ring-1 transition',
+              selectedId === preset.Id
+                ? theme.grayscale
+                  ? 'bg-white text-from'
+                  : 'bg-main text-mainText'
+                : 'bg-white/5 ring-white/10 hover:bg-white/10',
+            ]"
+            :disabled="selectedId === preset.Id"
+            @click="setForm(preset)"
+          >
+            <span class="min-w-0 flex-1 flex flex-col gap-0.5">
+              <p class="truncate">{{ preset.Name }}</p>
+              <p class="text-xs opacity-50">
+                {{ preset.Items?.length ?? 0 }} insumos · {{ preset.UsedBy }} serviço(s)
+              </p>
+            </span>
+          </button>
+        </div>
       </div>
 
-      <Container class="flex-1 min-h-0 overflow-y-auto scrollbar-hide">
-        <Empty v-if="admin.itemPresets.length === 0" text="Nenhum preset." />
-
-        <button
-          v-for="preset in admin.itemPresets"
-          :key="preset.Id"
-          type="button"
-          :class="[
-            'w-full text-left py-3 px-4 flex items-center gap-3 transition-colors border-b border-white/5 last:border-0',
-            selected === preset.Id ? 'bg-white/10' : 'hover:bg-white/5',
-          ]"
-          @click="select(preset)"
-        >
-          <Stock
-            :class="['size-4 min-w-4', theme.grayscale ? 'text-white/60' : 'text-main']"
-          />
-          <span class="flex-1 min-w-0">
-            <span class="block truncate text-sm font-semibold">{{ preset.Name }}</span>
-            <span class="block truncate text-xs text-white/30">
-              {{ preset.Items?.length ?? 0 }} insumos · {{ preset.UsedBy }} serviço(s)
-            </span>
-          </span>
-        </button>
-      </Container>
+      <button
+        type="button"
+        :class="[
+          'w-full rounded-md flex items-center justify-center gap-2 transition-colors text-sm font-bold p-3',
+          theme.grayscale
+            ? 'bg-white text-from hover:bg-neutral-300'
+            : 'bg-main text-mainText hover:bg-mainHover',
+        ]"
+        @click="setForm()"
+      >
+        <Plus class="size-4 min-w-4" />
+        <span>Adicionar</span>
+      </button>
     </div>
 
-    <Container class="flex-1 min-w-0 flex flex-col">
-      <div class="flex items-center gap-3 py-4 px-6 border-b border-white/5 shrink-0">
-        <p class="flex-1 font-bold truncate">{{ isNew ? "Novo preset" : form.Name }}</p>
+    <section class="flex-1 flex flex-col gap-4 overflow-hidden">
+      <div class="flex items-start justify-between gap-4 shrink-0">
+        <div v-if="editing" class="space-y-1 min-w-0">
+          <span
+            :class="[
+              'text-xs uppercase tracking-widest font-bold',
+              theme.grayscale ? 'text-white/40' : 'text-main',
+            ]"
+          >
+            {{ form.Id ? `PRESET #${String(form.Id).padStart(3, "0")}` : "NOVO PRESET" }}
+          </span>
+          <h2 class="text-2xl font-semibold truncate">
+            {{ form.Id ? form.Name : "Criar preset de insumos" }}
+          </h2>
+          <p class="text-white/40 text-sm">
+            O peso define a fatia de cada item no sorteio; o preço é o que o coletor paga por ele.
+          </p>
+        </div>
+        <div v-else />
 
-        <template v-if="!isNew">
-          <ActionButton type="tertiary" :icon="Copy" tooltip="Duplicar preset" @click="duplicate" />
-          <ActionButton
-            type="destroy"
-            :icon="Trash"
-            :tooltip="
-              usedBy > 0 ? `${usedBy} serviço(s) usam este preset` : 'Excluir preset'
-            "
-            :disabled="usedBy > 0"
-            @click="removing = true"
-          />
-        </template>
+        <ScreenTabs />
       </div>
 
-      <div class="p-6 pb-4 space-y-3 shrink-0">
-        <Input v-model="form.Name" label="Nome do preset" placeholder="Padrão" />
-
-        <div class="flex items-center gap-3">
-          <div class="flex-1">
-            <SearchInput v-model="search" placeholder="Filtrar insumos do preset..." />
-          </div>
-          <div class="w-72">
+      <Transition name="fade-fast" mode="out-in">
+        <div v-if="editing" :key="formKey" class="flex-1 flex flex-col gap-4 overflow-hidden">
+          <div class="grid grid-cols-3 gap-3 shrink-0">
+            <Input v-model="form.Name" label="Nome do preset" placeholder="Padrão" />
+            <SearchInput v-model="search" placeholder="Filtrar insumos..." />
             <ItemSelect
               v-model="adding"
               :catalog="availableCatalog"
               placeholder="Adicionar insumo..."
-              compact
               @update:model-value="addItem"
             />
           </div>
+
+          <div class="flex-1 overflow-hidden overflow-y-auto scrollbar-hide">
+            <div
+              class="flex items-center gap-3 pb-2 text-xs uppercase tracking-widest font-bold text-white/40"
+            >
+              <span class="w-10"></span>
+              <span class="flex-1">Insumo</span>
+              <span v-tooltip="'Peso relativo no sorteio'" class="w-20 text-right">Peso</span>
+              <span v-tooltip="'Chance real dentro deste preset'" class="w-16 text-right">
+                Efetiva
+              </span>
+              <span class="w-20 text-right">Mín</span>
+              <span class="w-20 text-right">Máx</span>
+              <span class="w-24 text-right">Preço</span>
+              <span class="w-7"></span>
+            </div>
+
+            <Empty v-if="visibleItems.length === 0" text="Nenhum insumo neste preset." />
+
+            <div v-else class="space-y-1">
+              <div
+                v-for="{ item, index } in visibleItems"
+                :key="item.Item"
+                class="flex items-center gap-3 py-1.5 px-2 rounded-md bg-white/5 ring-1 ring-white/10"
+              >
+                <span
+                  class="size-10 min-w-10 rounded-md bg-white/5 bg-contain bg-center bg-no-repeat"
+                  :style="{ backgroundImage: `url(${getItemImage(item.Item)})` }"
+                />
+
+                <span class="flex-1 min-w-0">
+                  <p class="truncate text-sm font-semibold">{{ getItemName(item.Item) }}</p>
+                  <p class="truncate text-xs text-white/40">{{ item.Item }}</p>
+                </span>
+
+                <div class="w-20"><Input v-model="item.Chance" number step="1" compact /></div>
+                <span class="w-16 text-right text-xs text-white/40">
+                  {{ effective(item).toFixed(1) }}%
+                </span>
+                <div class="w-20"><Input v-model="item.Min" number step="1" compact /></div>
+                <div class="w-20"><Input v-model="item.Max" number step="1" compact /></div>
+                <div class="w-24"><Input v-model="item.Price" number step="1" compact /></div>
+
+                <ActionButton
+                  type="destroy"
+                  tooltip="Remover insumo"
+                  @click="removeItem(index)"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <button
+                v-if="form.Id"
+                type="button"
+                v-tooltip="usedBy > 0 ? `${usedBy} serviço(s) usam este preset` : ''"
+                class="py-3 px-4 rounded-md flex items-center gap-2 text-sm font-bold text-red-500 bg-red-500/10 ring-1 ring-red-500/20 hover:bg-red-500 hover:text-white transition-colors disabled:opacity-50"
+                :disabled="usedBy > 0"
+                @click="showDelete = true"
+              >
+                <Trash class="size-4 min-w-4" />
+                <span>Excluir</span>
+              </button>
+              <button
+                v-if="form.Id"
+                type="button"
+                class="py-3 px-4 rounded-md flex items-center gap-2 text-sm font-bold ring-1 transition-colors text-white/50 bg-white/5 ring-white/10 hover:bg-white/10 hover:text-white/75"
+                @click="duplicate"
+              >
+                <Copy class="size-4 min-w-4" />
+                <span>Duplicar</span>
+              </button>
+
+              <p class="text-xs text-white/40 pl-2">
+                {{ form.Items.length }} insumos · peso total {{ formatNumber(totalChance) }} ·
+                marcar tudo custa {{ theme.currency }} {{ formatNumber(totalPrice) }}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="py-3 px-4 rounded-md flex items-center gap-2 text-sm font-bold ring-1 transition-colors text-white/50 bg-white/5 ring-white/10 hover:bg-white/10 hover:text-white/75"
+                @click="cancel"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                :class="[
+                  'py-3 px-4 rounded-md flex items-center gap-2 text-sm font-bold transition disabled:opacity-50',
+                  theme.grayscale
+                    ? 'bg-white text-from hover:bg-neutral-300'
+                    : 'bg-main text-mainText hover:bg-mainHover',
+                ]"
+                :disabled="saving || !form.Name || form.Items.length === 0"
+                @click="save"
+              >
+                {{ saving ? "Salvando" : "Salvar" }}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-6">
-        <div
-          class="flex items-center gap-3 pb-2 text-xs uppercase tracking-widest font-bold text-white/40"
-        >
-          <span class="w-8"></span>
-          <span class="flex-1">Insumo</span>
-          <span v-tooltip="'Peso relativo no sorteio'" class="w-20 text-right">Peso</span>
-          <span v-tooltip="'Chance real dentro deste preset'" class="w-16 text-right">
-            Efetiva
-          </span>
-          <span class="w-20 text-right">Mín</span>
-          <span class="w-20 text-right">Máx</span>
-          <span class="w-24 text-right">Preço</span>
-          <span class="w-7"></span>
+        <div v-else class="flex-1">
+          <Empty text="Selecione um preset na lista para editar ou crie um novo.">
+            <button
+              :class="[
+                'rounded-md flex items-center justify-center gap-2 transition-colors text-sm font-bold py-2 px-4',
+                theme.grayscale
+                  ? 'bg-white text-from hover:bg-neutral-300'
+                  : 'bg-main text-mainText hover:bg-mainHover',
+              ]"
+              @click="setForm()"
+            >
+              <Plus class="size-4 min-w-4" />
+              <span>Adicionar</span>
+            </button>
+          </Empty>
         </div>
-
-        <Empty v-if="visibleItems.length === 0" text="Nenhum insumo neste preset." />
-
-        <div
-          v-for="{ item, index } in visibleItems"
-          :key="item.Item"
-          class="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0"
-        >
-          <div
-            class="size-8 min-w-8 bg-contain bg-center bg-no-repeat"
-            :style="{ backgroundImage: `url(${getItemImage(item.Item)})` }"
-          ></div>
-
-          <span class="flex-1 min-w-0">
-            <span class="block truncate text-sm">{{ getItemName(item.Item) }}</span>
-            <span class="block truncate text-xs text-white/30">{{ item.Item }}</span>
-          </span>
-
-          <div class="w-20"><Input v-model="item.Chance" number step="1" compact /></div>
-          <span class="w-16 text-right text-xs text-white/40">
-            {{ effective(item).toFixed(1) }}%
-          </span>
-          <div class="w-20"><Input v-model="item.Min" number step="1" compact /></div>
-          <div class="w-20"><Input v-model="item.Max" number step="1" compact /></div>
-          <div class="w-24"><Input v-model="item.Price" number step="1" compact /></div>
-
-          <ActionButton
-            type="destroy"
-            :icon="Trash"
-            tooltip="Remover insumo"
-            @click="removeItem(index)"
-          />
-        </div>
-      </div>
-
-      <div class="p-6 pt-4 shrink-0 space-y-3">
-        <div class="flex items-center gap-6 text-xs text-white/40">
-          <span>{{ form.Items.length }} insumos</span>
-          <span>Peso total: {{ formatNumber(totalChance) }}</span>
-          <span>
-            Custo de marcar tudo: {{ theme.currency }} {{ formatNumber(totalPrice) }}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          :class="[
-            'w-full rounded-lg py-3 transition-colors font-medium',
-            theme.grayscale
-              ? 'bg-white text-from hover:bg-neutral-300 disabled:bg-white/50'
-              : 'bg-main hover:bg-mainHover text-mainText disabled:bg-main/50',
-          ]"
-          :disabled="saving || !form.Name || form.Items.length === 0"
-          @click="save"
-        >
-          {{ isNew ? "Criar preset" : "Salvar preset" }}
-        </button>
-      </div>
-    </Container>
+      </Transition>
+    </section>
 
     <Dialog
-      :show="removing"
+      :show="showDelete"
       title="Excluir preset"
       :icon="Trash"
       confirm-text="Excluir"
-      @close="removing = false"
+      @close="showDelete = false"
       @confirm="confirmRemove"
     >
       <p class="text-sm text-white/60 text-center">
-        Excluir <b>{{ form.Name }}</b> é permanente. Serviços que usam este preset precisam ser
+        Excluir "{{ form.Name }}" é permanente. Serviços que usam este preset precisam ser
         apontados para outro antes.
       </p>
     </Dialog>
+
+    <SettingsDialog :show="showSettings" @close="showSettings = false" />
   </div>
 </template>
