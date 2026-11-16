@@ -1,4 +1,5 @@
 <script setup>
+import { notify } from "@stores/notifications";
 import { onMounted } from "vue";
 import { useSettingsStore } from "@stores/settings";
 import registerTheme from "@utils/registerTheme";
@@ -59,6 +60,11 @@ onMounted(() => {
     "reject-letter": { rgb: true, default: "#ffe8e8" },
     "reject-background": { rgb: true, hover: true, default: "#ad4443" },
   });
+});
+
+useNuiEvent("Notify", (payload) => {
+  const { Title, Message, Type } = payload ?? {};
+  if (Message) notify({ type: Type, title: Title, text: Message });
 });
 </script>
 

@@ -14,6 +14,18 @@
 import isBrowser from "@utils/isBrowser";
 
 if (import.meta.env.DEV && isBrowser()) {
+
+  const notifyResult = (success, message, result = success) => {
+    if (message) {
+      window.postMessage({
+        Action: "Notify",
+        Payload: { Title: success ? "Sucesso" : "Atenção", Message: message, Type: success ? "verde" : "amarelo" },
+      }, "*");
+    }
+
+    return result;
+  };
+
   const THEME_URL = "https://cdn.atmus.dev.br/theme.json";
   const BACKGROUND_URL = "https://cdn.atmus.dev.br/background-blur.jpg";
   const FAVICON_URL = "https://cdn.atmus.dev.br/favicon.png";
@@ -218,47 +230,40 @@ if (import.meta.env.DEV && isBrowser()) {
 
     SaveService: (body) => {
       if (!String(body.Name || "").trim()) {
-        return { Success: false, Message: "Informe o nome do serviço." };
+        return notifyResult(false, "Informe o nome do serviço.");
       }
       if (!body.Init) {
-        return { Success: false, Message: "Capture a posição do ponto de início." };
+        return notifyResult(false, "Capture a posição do ponto de início.");
       }
 
       const existing = services.find((entry) => entry.Id === body.Id);
 
       if (existing) {
         if (existing.Name !== body.Name && existing.ActivePlayers > 0) {
-          return {
-            Success: false,
-            Message: "Há jogadores em rota — renomeie quando o serviço estiver vazio.",
-          };
+          return notifyResult(false, "Há jogadores em rota — renomeie quando o serviço estiver vazio.");
         }
 
         Object.assign(existing, body, { UpdatedAt: now() });
-        return { Success: true, Message: "Serviço atualizado.", Service: clone(existing) };
+        return notifyResult(true, "Serviço atualizado.", clone(existing));
       }
 
       const created = { ...service(nextId(services), body.Name), ...body, Id: nextId(services) };
       services.push(created);
 
-      return { Success: true, Message: "Serviço criado.", Service: clone(created) };
+      return notifyResult(true, "Serviço criado.", clone(created));
     },
 
     ToggleService: (body) => {
       const entry = services.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Serviço não encontrado." };
+      if (!entry) return notifyResult(false, "Serviço não encontrado.");
 
       entry.Enabled = !!body.Enabled;
-      return {
-        Success: true,
-        Message: entry.Enabled ? "Serviço ativado." : "Serviço desativado.",
-        Service: clone(entry),
-      };
+      return notifyResult(true, entry.Enabled ? "Serviço ativado." : "Serviço desativado.", clone(entry));
     },
 
     DuplicateService: (body) => {
       const entry = services.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Serviço não encontrado." };
+      if (!entry) return notifyResult(false, "Serviço não encontrado.");
 
       const created = {
         ...clone(entry),
@@ -269,33 +274,26 @@ if (import.meta.env.DEV && isBrowser()) {
       };
       services.push(created);
 
-      return {
-        Success: true,
-        Message: "Serviço duplicado — está desativado até você mover o ponto.",
-        Service: clone(created),
-      };
+      return notifyResult(true, "Serviço duplicado — está desativado até você mover o ponto.", clone(created));
     },
 
     DeleteService: (body) => {
       const entry = services.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Serviço não encontrado." };
+      if (!entry) return notifyResult(false, "Serviço não encontrado.");
       if (entry.ActivePlayers > 0) {
-        return {
-          Success: false,
-          Message: "Há jogadores em rota — aguarde finalizarem para excluir.",
-        };
+        return notifyResult(false, "Há jogadores em rota — aguarde finalizarem para excluir.");
       }
 
       services = services.filter((item) => item.Id !== body.Id);
-      return { Success: true, Message: "Serviço excluído." };
+      return notifyResult(true, "Serviço excluído.");
     },
 
     SaveItemPreset: (body) => {
       if (!String(body.Name || "").trim()) {
-        return { Success: false, Message: "Informe o nome do preset." };
+        return notifyResult(false, "Informe o nome do preset.");
       }
       if (!body.Items?.length) {
-        return { Success: false, Message: "O preset precisa de pelo menos um insumo." };
+        return notifyResult(false, "O preset precisa de pelo menos um insumo.");
       }
 
       const invalid = body.Items.some(
@@ -308,11 +306,7 @@ if (import.meta.env.DEV && isBrowser()) {
       );
 
       if (invalid) {
-        return {
-          Success: false,
-          Message:
-            "Preencha item, peso (maior que zero), quantidade (mín ≤ máx) e preço de todos os insumos.",
-        };
+        return notifyResult(false, "Preencha item, peso (maior que zero), quantidade (mín ≤ máx) e preço de todos os insumos.");
       }
 
       const existing = itemPresets.find((entry) => entry.Id === body.Id);
@@ -320,18 +314,18 @@ if (import.meta.env.DEV && isBrowser()) {
       if (existing) {
         existing.Name = body.Name;
         existing.Items = clone(body.Items);
-        return { Success: true, Message: "Preset atualizado.", Preset: clone(existing) };
+        return notifyResult(true, "Preset atualizado.", clone(existing));
       }
 
       const created = { Id: nextId(itemPresets), Name: body.Name, Items: clone(body.Items), UsedBy: 0 };
       itemPresets.push(created);
 
-      return { Success: true, Message: "Preset criado.", Preset: clone(created) };
+      return notifyResult(true, "Preset criado.", clone(created));
     },
 
     DuplicateItemPreset: (body) => {
       const entry = itemPresets.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Preset não encontrado." };
+      if (!entry) return notifyResult(false, "Preset não encontrado.");
 
       const created = {
         Id: nextId(itemPresets),
@@ -341,30 +335,27 @@ if (import.meta.env.DEV && isBrowser()) {
       };
       itemPresets.push(created);
 
-      return { Success: true, Message: "Preset duplicado.", Preset: clone(created) };
+      return notifyResult(true, "Preset duplicado.", clone(created));
     },
 
     DeleteItemPreset: (body) => {
       withUsage();
       const entry = itemPresets.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Preset não encontrado." };
+      if (!entry) return notifyResult(false, "Preset não encontrado.");
       if (entry.UsedBy > 0) {
-        return {
-          Success: false,
-          Message: `${entry.UsedBy} serviço(s) usam este preset — troque neles antes de excluir.`,
-        };
+        return notifyResult(false, `${entry.UsedBy} serviço(s) usam este preset — troque neles antes de excluir.`);
       }
 
       itemPresets = itemPresets.filter((item) => item.Id !== body.Id);
-      return { Success: true, Message: "Preset excluído." };
+      return notifyResult(true, "Preset excluído.");
     },
 
     SaveCoordPreset: (body) => {
       if (!String(body.Name || "").trim()) {
-        return { Success: false, Message: "Informe o nome do preset." };
+        return notifyResult(false, "Informe o nome do preset.");
       }
       if ((body.Coords?.length ?? 0) < 2) {
-        return { Success: false, Message: "O preset precisa de pelo menos duas entregas." };
+        return notifyResult(false, "O preset precisa de pelo menos duas entregas.");
       }
 
       const existing = coordPresets.find((entry) => entry.Id === body.Id);
@@ -373,7 +364,7 @@ if (import.meta.env.DEV && isBrowser()) {
         existing.Name = body.Name;
         existing.Coords = clone(body.Coords);
         existing.Count = existing.Coords.length;
-        return { Success: true, Message: "Preset atualizado.", Preset: clone(existing) };
+        return notifyResult(true, "Preset atualizado.", clone(existing));
       }
 
       const created = {
@@ -385,12 +376,12 @@ if (import.meta.env.DEV && isBrowser()) {
       };
       coordPresets.push(created);
 
-      return { Success: true, Message: "Preset criado.", Preset: clone(created) };
+      return notifyResult(true, "Preset criado.", clone(created));
     },
 
     DuplicateCoordPreset: (body) => {
       const entry = coordPresets.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Preset não encontrado." };
+      if (!entry) return notifyResult(false, "Preset não encontrado.");
 
       const created = {
         Id: nextId(coordPresets),
@@ -401,31 +392,25 @@ if (import.meta.env.DEV && isBrowser()) {
       };
       coordPresets.push(created);
 
-      return { Success: true, Message: "Preset duplicado.", Preset: clone(created) };
+      return notifyResult(true, "Preset duplicado.", clone(created));
     },
 
     DeleteCoordPreset: (body) => {
       withUsage();
       const entry = coordPresets.find((item) => item.Id === body.Id);
-      if (!entry) return { Success: false, Message: "Preset não encontrado." };
+      if (!entry) return notifyResult(false, "Preset não encontrado.");
       if (entry.UsedBy > 0) {
-        return {
-          Success: false,
-          Message: `${entry.UsedBy} serviço(s) usam este preset — troque neles antes de excluir.`,
-        };
+        return notifyResult(false, `${entry.UsedBy} serviço(s) usam este preset — troque neles antes de excluir.`);
       }
 
       coordPresets = coordPresets.filter((item) => item.Id !== body.Id);
-      return { Success: true, Message: "Preset excluído." };
+      return notifyResult(true, "Preset excluído.");
     },
 
     SaveSettings: (body) => {
       const cooldown = Number(body.DeliveryCooldown);
       if (!(cooldown >= 250 && cooldown <= 60000)) {
-        return {
-          Success: false,
-          Message: "A carência entre entregas precisa ficar entre 250 e 60000 ms.",
-        };
+        return notifyResult(false, "A carência entre entregas precisa ficar entre 250 e 60000 ms.");
       }
 
       settings = {
@@ -434,19 +419,16 @@ if (import.meta.env.DEV && isBrowser()) {
         FlushSeconds: Number(body.FlushSeconds),
       };
 
-      return { Success: true, Message: "Configurações salvas.", Settings: clone(settings) };
+      return notifyResult(true, "Configurações salvas.", clone(settings));
     },
 
     ForceSync: (body) => {
       const entry = services.find((item) => item.Id === body.Id);
       const affected = entry?.ActivePlayers ?? 0;
 
-      return {
-        Success: true,
-        Message: affected > 0
+      return notifyResult(true, affected > 0
           ? `${affected} jogador(es) sincronizado(s).`
-          : "Ninguém está em rota neste serviço.",
-      };
+          : "Ninguém está em rota neste serviço.");
     },
 
     Stats: (body) => {

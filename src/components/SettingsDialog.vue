@@ -42,7 +42,7 @@ async function save() {
   saving.value = true;
   try {
     await mutate("SaveSettings", { ...form }, (response) => {
-      admin.settings = response.Settings;
+      admin.settings = response;
       emit("close");
     });
   } finally {

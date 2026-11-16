@@ -115,7 +115,7 @@ async function save() {
   try {
     await mutate("SaveService", { ...form }, async (response) => {
       await refresh();
-      if (response.Service) setForm(response.Service);
+      if (response) setForm(response);
     });
   } finally {
     saving.value = false;
@@ -125,14 +125,14 @@ async function save() {
 async function toggle() {
   await mutate("ToggleService", { Id: form.Id, Enabled: !form.Enabled }, async (response) => {
     await refresh();
-    if (response.Service) setForm(response.Service);
+    if (response) setForm(response);
   });
 }
 
 async function duplicate() {
   await mutate("DuplicateService", { Id: form.Id }, async (response) => {
     await refresh();
-    if (response.Service) setForm(response.Service);
+    if (response) setForm(response);
   });
 }
 

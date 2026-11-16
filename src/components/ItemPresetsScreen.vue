@@ -112,7 +112,7 @@ async function save() {
   try {
     await mutate("SaveItemPreset", { ...form }, async (response) => {
       await refresh();
-      if (response.Preset) setForm(response.Preset);
+      if (response) setForm(response);
     });
   } finally {
     saving.value = false;
@@ -122,7 +122,7 @@ async function save() {
 async function duplicate() {
   await mutate("DuplicateItemPreset", { Id: form.Id }, async (response) => {
     await refresh();
-    if (response.Preset) setForm(response.Preset);
+    if (response) setForm(response);
   });
 }
 

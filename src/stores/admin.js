@@ -1,6 +1,5 @@
 import { computed, reactive } from "vue";
 import fetchNui from "@utils/fetchNui";
-import { notify } from "./notifications";
 
 /**
  * Estado do painel administrativo.
@@ -62,27 +61,10 @@ export async function refresh() {
   if (data) setData(data);
 }
 
-/**
- * Handler comum das mutações. Todo callback de servidor responde
- * `{Success, Message}`, então a mesma função serve para os dezesseis — e a
- * mensagem de erro exibida é sempre a que o Lua escreveu, nunca uma inventada
- * aqui que divergiria da regra real.
- */
 export async function mutate(method, body, onSuccess) {
   const response = await fetchNui(method, body);
 
-  if (!response?.Success) {
-    notify({
-      type: "vermelho",
-      title: "Atenção",
-      text: response?.Message || "Não foi possível concluir.",
-    });
-    return null;
-  }
-
-  if (response.Message) {
-    notify({ type: "verde", title: "Tudo certo", text: response.Message });
-  }
+  if (!response) return null;
 
   if (onSuccess) await onSuccess(response);
 
